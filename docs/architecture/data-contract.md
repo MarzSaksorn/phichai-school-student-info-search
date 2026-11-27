@@ -1,8 +1,8 @@
 # Phichai Global Directory Data Contract
 
-- **Status:** Approved student workbook mapping; remaining staff/retention decisions pending
+- **Status:** Approved student workbook mapping; separate school/data-owner authorization for staff department/email publication and retention decisions remains pending
 - **Version:** 1.1.0
-- **Date:** 2026-11-11
+- **Date:** 2026-11-27
 - **Owner:** School data administrators with the implementation team
 
 This contract separates source data, restricted normalized records, published public results, import lifecycle state, immutable dataset versions, and audit events. Production ingestion is blocked until the school approves the policy inputs marked **School decision**.
@@ -70,10 +70,9 @@ export type StudentSourceRow = {
 export type StaffSourceRow = {
   displayName: string | null;
   category: string | null;
-  departmentOrSubject?: string | null;
+  department?: string | null;
   title?: string | null;
-  status?: string | null;
-  [key: string]: unknown;
+  email?: string | null;
 };
 ```
 
@@ -102,18 +101,20 @@ export type NormalizedStudent = {
 };
 
 export type NormalizedStaff = {
-  publicId: UUID;
+  publicId: string;
   recordType: "staff";
   displayName: string;
   searchName: string;
   category: string;
-  departmentOrSubject?: string;
+  department?: string;
   title?: string;
-  status?: string;
-  sourceFileId: UUID;
+  email?: string;
+  sourceFileId: string;
   sourceFileName: string;
-  sourceSheet?: string;
-  sourceRow?: number;
+  sourceSheet: string;
+  sourceRow: number;
+  sourceUrl: string;
+  capturedAt: ISODateTime;
   datasetVersion?: string;
 };
 ```
@@ -122,7 +123,7 @@ Normalization may trim and normalize safe whitespace and Unicode composition. It
 
 ## Public result allowlist
 
-The public API may return only these fields unless the school approves a contract revision:
+Student responses expose only fields allowed by the active student field configuration. Staff responses expose only the reviewed snapshot publication fields below. The requester approved staff department and email for the implementation allowlist on 2026-11-15; that approval does not replace separate school/data-owner authorization before production disclosure or refresh. Every staff snapshot also requires explicit review and approval by an authorized publisher.
 
 ```ts
 export type PublicStudent = {
@@ -142,12 +143,14 @@ export type PublicStaff = {
   recordType: "staff";
   displayName: string;
   category: string;
-  departmentOrSubject?: string;
+  department?: string;
   title?: string;
-  status?: string;
+  email?: string;
   publishedAt: ISODateTime;
 };
 ```
+
+The staff parser omits missing optional values. It excludes malformed email addresses with a review warning; it does not expose arbitrary snapshot payload or source trace fields.
 
 `studentIdentifier` remains an internal field name; the public API may expose its value as `studentNumber` only when the dataset is linked to an `approved_field_config` version that allows public display and approved number search. Search terms containing only digits use prefix-match semantics, so a query such as `269` matches identifiers beginning with `269`. `searchName`, `sourceFileId`, `sourceFileName`, `sourceSheet`, `sourceRow`, raw workbook values, internal database IDs, and audit details remain private. The school-approved version `phichai-student-number-public-v1` records this decision; missing or restrictive policy config fails closed.
 
@@ -254,21 +257,22 @@ export type AuditEvent = {
 
 Audit metadata must not contain raw student names, raw identifiers, search terms by default, workbook cell values, or secrets.
 
-## Approved field configuration
+## Approved student field configuration
 
-The approved field policy is versioned and effective-dated:
+The approved student field policy is versioned and effective-dated:
 
 ```ts
 export type ApprovedFieldConfig = {
   version: string;
   effectiveFrom: ISODateTime;
   studentPublicFields: Array<"displayName" | "studentNumber" | "academicYear" | "grade" | "room" | "status">;
-  staffPublicFields: Array<"displayName" | "category" | "departmentOrSubject" | "title" | "status">;
   studentIdentifierSearch: "disabled" | "exact_only" | "authenticated_exact_only";
   studentIdentifierDisplay: "disabled" | "masked" | "authenticated_only" | "public";
   noResultDisclosure: "generic";
 };
 ```
+
+Staff publication is separate from this student field configuration. ADR 0002 governs the reviewed-snapshot allowlist, and each snapshot requires an authorized publisher's confirmation. Reconfirm separate school/data-owner authorization before any new production disclosure or refresh.
 
 The default remains no public student-number display unless an approved config is tied to the active dataset. The school-approved `phichai-student-number-public-v1` policy allows public display and approved number-prefix search; source metadata and raw identifiers are never logged.
 
