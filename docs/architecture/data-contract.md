@@ -10,7 +10,7 @@ This contract separates source data, restricted normalized records, published pu
 ## Contract rules
 
 1. Approved XLSX exports are the only student source of truth.
-2. The current school website is never an input, synchronization source, or overwrite source.
+2. The school website is never fetched or crawled. Student records never use it as an input, synchronization source, or overwrite source. Staff snapshots may be supplied only by an operator and reviewed under ADR 0002.
 3. Source trace fields are restricted to authorized administrators and audit processes.
 4. Public responses contain only the allowlisted fields in this document's public-result section.
 5. A dataset version is immutable after creation. Only the active-version pointer changes.
